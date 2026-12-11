@@ -620,7 +620,8 @@ function importV(file){
         const owner=k.slice(6),lts=+localStorage.getItem('vlist-ts-'+owner)||0;
         if((v.ts||0)>=lts){localStorage.setItem(k,JSON.stringify(v.list));localStorage.setItem('vlist-ts-'+owner,String(v.ts||Date.now()));n++}
       }
-      if(!document.getElementById('chk').hidden)renderV();queueSync();
+      if(!document.getElementById('chk').hidden)renderV();
+      if(window.sbQueue){for(const k of Object.keys(obj.keys||{})){if(k.startsWith('vlist-')&&!k.startsWith('vlist-ts-'))window.sbQueue(k.slice(6))}}
       alert('Đã nhập '+n+' nhóm giao dịch.');
     }catch(e){alert('File không hợp lệ.')}
   };
@@ -943,8 +944,7 @@ async function sbSyncOnLogin(){
   if(!r.ok){const t=await r.text();throw new Error('Đọc dữ liệu: '+t.slice(0,140))}
   const rows=await r.json();
   const owners=localOwners();
-  const synced=localStorage.getItem('sb-synced');
-  if(rows.length===0&&owners.length&&!synced){
+  if(rows.length===0&&owners.length){
     for(const o of owners)await sbPushOwner(o);
     localStorage.setItem('sb-synced','1');
   }else{
