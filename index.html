@@ -663,7 +663,7 @@ function renderVList(){
   }).join('');
   const pagesAll=end>start&&Array.from({length:end-start},(_,k)=>start+k).every(k=>vSel.has(k));
   const empty='<tr><td colspan="7" class="sub" style="text-align:left">Chưa có giao dịch nào. Bấm “Thêm giao dịch” ở dưới để nhập.</td></tr>';
-  chkB.innerHTML=`<div class="row" style="align-items:center;margin-bottom:8px"><span class="sub" style="font-size:13px">Tổng <b>${list.length}</b> giao dịch · Tổng tiền <b>${D.nf.format(vTotal(list))}</b> VND</span><span class="row" style="gap:10px"><button class="chk" style="margin-top:0" id="vExport">Xuất</button><button class="chk" style="margin-top:0" id="vImport">Nhập</button><button class="chk" style="margin-top:0" id="vSync">Tài khoản</button></span><input type="file" id="vFile" accept=".json,application/json" hidden></div>
+  chkB.innerHTML=`<div class="row" style="align-items:center;margin-bottom:8px"><span class="sub" style="font-size:13px">Tổng <b>${list.length}</b> giao dịch · Tổng tiền <b>${D.nf.format(vTotal(list))}</b> VND</span><span class="row" style="gap:10px"><button class="chk" style="margin-top:0" id="vExport">Xuất</button><button class="chk" style="margin-top:0" id="vImport">Nhập</button><button class="chk" style="margin-top:0" id="vSync">Đồng bộ</button></span><input type="file" id="vFile" accept=".json,application/json" hidden></div>
     ${vDelMode?`<div class="row" style="justify-content:flex-start;gap:10px;align-items:center;margin-bottom:8px"><span class="sub" style="font-size:13px">Chọn giao dịch cần xóa · Đã chọn <b id="vSelCount">${vSel.size}</b></span><button class="btn" id="vDelSel"${vSel.size?'':' disabled'}>Xóa đã chọn</button><button class="btn" id="vDelCancel">Hủy</button></div>`:''}
     <div class="scroll"><table class="vt2"><thead><tr><th>ID giao dịch</th><th>Thời gian</th><th>Khách hàng gửi</th><th>Khách hàng nhận</th><th class="num">Số tiền</th><th>Trạng thái</th><th>${vDelMode?`<input type="checkbox" id="vSelAll" class="vcb"${pagesAll?' checked':''} aria-label="Chọn tất cả">`:'Chi tiết'}</th></tr></thead><tbody>${rows||empty}</tbody></table></div>
     <div class="row" style="margin-top:10px;align-items:center"><span class="sub" style="font-size:12px">${list.length?`Hiển thị ${start+1} đến ${end} của ${list.length} giao dịch`:'Chưa có giao dịch'}</span>${pagerHtml(pages)}</div>
@@ -723,7 +723,7 @@ function setStatus(s){const l=loadV(vOwner);if(!l[vDetail])return;l[vDetail]=Obj
 chkB.addEventListener('click',e=>{
   const t=e.target;
   if(t.id==='vAdd'){vMode='form';vEdit=null;renderV();return}
-  if(t.id==='vSync'){if(window.openAuth)window.openAuth();return}
+  if(t.id==='vSync'){if(window.openSync)window.openSync();return}
   if(t.id==='vExport'){exportV();return}
   if(t.id==='vImport'){const f=document.getElementById('vFile');if(f)f.click();return}
   if(t.id==='vCancel'||t.id==='vBack'){vMode='list';vDetail=null;renderV();return}
@@ -823,83 +823,43 @@ addEventListener('hashchange',show);show();
 'use strict';
 const SB_URL='https://atcwfilzwjvjzapwhohs.supabase.co';
 const SB_KEY='sb_publishable_EFiM8JJcmQzxLpWlWyQBlQ_vIiIOsqu';
-let sbSession=null;
-const sbTimers={};
+const TABLE='shared_violations';
 const q=s=>document.querySelector(s);
+let pulling=false;
+const timers={};
 
-try{document.body.insertAdjacentHTML('beforeend', `
+try{
+  document.body.insertAdjacentHTML('beforeend', `
 <style>
-.auth-b{width:min(430px,100%)}
-#authForm label{display:block;margin:10px 0}
-#authForm input{width:100%}
-#authMsg{font-size:13px;min-height:18px;margin:8px 0 0}
+.sync-b{width:min(540px,100%)}
+.sync-state{background:light-dark(#f1f5f9,#1e293b);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:10px 0;font-size:13px;line-height:1.5}
 </style>
-<div class="modal" id="auth" hidden>
-  <div class="modal-b auth-b" role="dialog" aria-modal="true" aria-labelledby="authT">
-    <div class="row"><h2 id="authT">Tài khoản đồng bộ</h2><button id="authX" type="button" aria-label="Đóng">✕</button></div>
-    <p class="sub" style="font-size:13px;margin:6px 0 12px">Đăng nhập để lưu giao dịch trên Supabase và đồng bộ giữa các máy.</p>
-    <div id="authForm">
-      <label>Email<input id="authEmail" type="email" autocomplete="email" placeholder="ban@example.com"></label>
-      <label>Mật khẩu<input id="authPass" type="password" autocomplete="current-password" placeholder="Tối thiểu 6 ký tự"></label>
-      <div class="row" style="justify-content:flex-start;gap:8px;margin-top:10px"><button class="btn" id="authLogin" type="button">Đăng nhập</button><button class="btn" id="authSignup" type="button">Đăng ký</button></div>
-    </div>
-    <div id="authIn" hidden>
-      <p class="sub" id="authWho" style="font-size:13px"></p>
-      <div class="row" style="justify-content:flex-start;gap:8px"><button class="btn" id="authSync" type="button">Đồng bộ ngay</button><button class="btn" id="authOut" type="button">Đăng xuất</button></div>
-    </div>
-    <p class="sub" id="authMsg"></p>
+<div class="modal" id="sync" hidden>
+  <div class="modal-b sync-b" role="dialog" aria-modal="true" aria-labelledby="syncT">
+    <div class="row"><h2 id="syncT">Đồng Bộ Dữ Liệu</h2><button id="syncX" type="button" aria-label="Đóng">✕</button></div>
+    <p class="sub" style="font-size:13px;margin:6px 0 0">Dữ liệu thêm mới được lưu trên Supabase và dùng chung cho mọi thiết bị mở trang này.</p>
+    <div class="sync-state"><b>Trạng thái:</b> <span id="syncState">Đang kết nối...</span></div>
+    <p class="sub" style="font-size:13px;margin:0 0 6px">Mọi thay đổi được ghi ngay lên database; máy khác mở trang sẽ thấy dữ liệu mới.</p>
+    <p class="sub" id="syncMsg" style="font-size:13px;min-height:18px;margin:4px 0 0"></p>
+    <div class="row" style="justify-content:flex-end;gap:8px"><button class="btn" id="syncPull" type="button">Tải dữ liệu mới</button><button class="btn" id="syncClose" type="button">Đóng</button></div>
   </div>
-</div>`);}catch(e){}
-if(!q('#authX'))return;
+</div>`);
+}catch(e){}
+if(!q('#syncX'))return;
 
-function readSession(){try{const j=JSON.parse(localStorage.getItem('sb-session')||'null');return j&&j.access_token?j:null}catch(e){return null}}
-function saveSession(j){
-  const user=j.user||(sbSession&&sbSession.user)||null;
-  sbSession={access_token:j.access_token,refresh_token:j.refresh_token||(sbSession&&sbSession.refresh_token)||'',expires_at:Date.now()+((j.expires_in||3600)*1000),user};
-  try{localStorage.setItem('sb-session',JSON.stringify(sbSession))}catch(e){}
-}
-function clearSession(){sbSession=null;try{localStorage.removeItem('sb-session')}catch(e){}}
-
-function authMsg(t,err){const e=q('#authMsg');if(e){e.textContent=t||'';e.style.color=err?'var(--acc)':'var(--sub)'}}
-
-function updateAuthUI(){
-  const logged=!!sbSession;
-  const btn=q('#authBtn');if(btn)btn.textContent=logged?'Tài khoản':'Đăng nhập';
-  const vs=q('#vSync');if(vs)vs.textContent=logged?'Tài khoản':'Đăng nhập';
-  const form=q('#authForm'),inn=q('#authIn');
-  if(form)form.hidden=logged;if(inn)inn.hidden=!logged;
-  const who=q('#authWho');
-  if(who)who.textContent=logged?((sbSession.user&&sbSession.user.email)||'Đã đăng nhập'):'';
-}
-
-function openAuth(){
-  const a=q('#auth');if(!a)return;
-  updateAuthUI();authMsg('');a.hidden=false;
-  if(!sbSession){const e=q('#authEmail');if(e)setTimeout(()=>e.focus(),50)}
-}
-function closeAuth(){const a=q('#auth');if(a)a.hidden=true}
-window.openAuth=openAuth;
-
-async function sbEnsure(){
-  if(!sbSession)return null;
-  if(sbSession.expires_at&&sbSession.expires_at<Date.now()+60000){
-    try{
-      const r=await fetch(SB_URL+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:sbSession.refresh_token})});
-      const j=await r.json();
-      if(!r.ok)throw new Error(j.msg||j.error_description||'Phiên đăng nhập hết hạn.');
-      saveSession(j);
-    }catch(e){clearSession();updateAuthUI();return null}
-  }
-  return sbSession;
-}
-
-function sbHeaders(extra){
+function hdr(extra){
   const h={apikey:SB_KEY,'Content-Type':'application/json'};
-  if(sbSession)h.Authorization='Bearer '+sbSession.access_token;
   return Object.assign(h,extra||{});
 }
-
-function localOwners(){
+function stamp(){
+  const d=new Date(),p=n=>String(n).padStart(2,'0');
+  return p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds())+' '+p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+d.getFullYear();
+}
+function note(text,err){
+  const s=q('#syncState');if(s)s.textContent=text;
+  const m=q('#syncMsg');if(m){m.textContent=err?text:'';m.style.color=err?'var(--acc)':'var(--sub)'}
+}
+function owners(){
   const out=[];
   for(let i=0;i<localStorage.length;i++){
     const k=localStorage.key(i);
@@ -907,110 +867,82 @@ function localOwners(){
   }
   return out;
 }
-function clearLocalLists(){
-  localOwners().forEach(o=>{
+function clearLocal(){
+  owners().forEach(o=>{
     try{localStorage.removeItem('vlist-'+o);localStorage.removeItem('vlist-ts-'+o)}catch(e){}
     try{delete vMem[o]}catch(e){}
   });
 }
-
-async function sbPushOwner(o){
-  const s=await sbEnsure();if(!s)return;
-  const list=loadV(o);
-  const del=await fetch(SB_URL+'/rest/v1/violations?owner=eq.'+encodeURIComponent(o),{method:'DELETE',headers:sbHeaders()});
-  if(!del.ok){const t=await del.text();throw new Error('Xóa dữ liệu cũ: '+t.slice(0,140))}
-  if(!list.length)return;
+function setLocal(o,list){
+  try{localStorage.setItem('vlist-'+o,JSON.stringify(list));localStorage.setItem('vlist-ts-'+o,String(Date.now()))}catch(e){}
+}
+async function pushOwner(owner){
+  const list=loadV(owner);
+  const del=await fetch(SB_URL+'/rest/v1/'+TABLE+'?owner=eq.'+encodeURIComponent(owner),{method:'DELETE',headers:hdr()});
+  if(!del.ok){const t=await del.text();throw new Error(del.status===404?'Chưa có bảng shared_violations. Hãy chạy file supabase-shared-schema.sql trong SQL Editor.':'Xóa dữ liệu cũ: '+t.slice(0,140))}
+  if(!list.length){note('Đã kết nối Supabase · cập nhật '+stamp());return}
   const now=new Date().toISOString();
   const rows=list.map((r,i)=>({
-    user_id:s.user.id,owner:o,id:String(r.id||('TXN'+(1000+i+1))),
+    owner,id:String(r.id||('TXN'+(1000+i+1))),
     name:r.name||'',acc:r.acc||'',sbank:r.sbank||'',rname:r.rname||'',racc:r.racc||'',
     rbank:r.rbank||'',amt:r.amt||'',dt:r.dt||'',status:r.status||'Vi phạm',updated_at:now
   }));
-  const ins=await fetch(SB_URL+'/rest/v1/violations',{method:'POST',headers:sbHeaders({Prefer:'return=minimal'}),body:JSON.stringify(rows)});
-  if(!ins.ok){const t=await ins.text();throw new Error('Lưu dữ liệu: '+t.slice(0,140))}
+  const ins=await fetch(SB_URL+'/rest/v1/'+TABLE,{method:'POST',headers:hdr({Prefer:'return=minimal'}),body:JSON.stringify(rows)});
+  if(!ins.ok){const t=await ins.text();throw new Error(ins.status===404?'Chưa có bảng shared_violations. Hãy chạy file supabase-shared-schema.sql trong SQL Editor.':'Lưu dữ liệu: '+t.slice(0,140))}
+  note('Đã kết nối Supabase · cập nhật '+stamp());
 }
-
-window.sbQueue=function(o){
-  if(!sbSession)return;
-  clearTimeout(sbTimers[o]);
-  sbTimers[o]=setTimeout(()=>{
-    sbEnsure().then(s=>{if(s)sbPushOwner(o).catch(e=>console.warn('Supabase:',e.message))});
-  },800);
+async function pull(){
+  if(pulling)return;
+  pulling=true;
+  note('Đang tải dữ liệu...');
+  try{
+    const r=await fetch(SB_URL+'/rest/v1/'+TABLE+'?select=owner,id,name,acc,sbank,rname,racc,rbank,amt,dt,status,updated_at&order=updated_at.asc',{headers:hdr()});
+    if(!r.ok){const t=await r.text();throw new Error(r.status===404?'Chưa có bảng shared_violations. Hãy chạy file supabase-shared-schema.sql trong SQL Editor.':'Supabase '+r.status+' '+t.slice(0,140))}
+    const rows=await r.json();
+    const os=owners();
+    if(rows.length===0&&os.length){
+      for(const o of os)await pushOwner(o);
+    }else{
+      clearLocal();
+      const by={};
+      for(const row of rows){
+        const o=row.owner||'ALL';
+        (by[o]||(by[o]=[])).push({id:row.id,name:row.name||'',acc:row.acc||'',sbank:row.sbank||'',rname:row.rname||'',racc:row.racc||'',rbank:row.rbank||'',amt:row.amt||'',dt:row.dt||'',status:row.status||'Vi phạm'});
+      }
+      for(const [o,list] of Object.entries(by))setLocal(o,list);
+    }
+    note('Đã kết nối Supabase · cập nhật '+stamp());
+    const chk=q('#chk');if(chk&&!chk.hidden)renderV();
+  }catch(e){
+    note('Lỗi kết nối: '+e.message,1);
+  }finally{
+    pulling=false;
+  }
+}
+window.sbQueue=function(owner){
+  clearTimeout(timers[owner]);
+  timers[owner]=setTimeout(()=>{pushOwner(owner).catch(e=>note('Lỗi đồng bộ: '+e.message,1))},700);
 };
 
-async function sbSyncOnLogin(){
-  const s=await sbEnsure();if(!s)return;
-  const r=await fetch(SB_URL+'/rest/v1/violations?select=owner,id,name,acc,sbank,rname,racc,rbank,amt,dt,status,updated_at&order=updated_at.asc',{headers:sbHeaders()});
-  if(!r.ok){const t=await r.text();throw new Error('Đọc dữ liệu: '+t.slice(0,140))}
-  const rows=await r.json();
-  const owners=localOwners();
-  if(rows.length===0&&owners.length){
-    if(confirm('Tài khoản chưa có dữ liệu. Đẩy dữ liệu giao dịch trên máy này lên tài khoản?')){
-      for(const o of owners)await sbPushOwner(o);
-      localStorage.setItem('sb-synced','1');
-    }
-  }else{
-    clearLocalLists();
-    const by={};
-    for(const row of rows){
-      const o=row.owner||'ALL';
-      (by[o]||(by[o]=[])).push({id:row.id,name:row.name||'',acc:row.acc||'',sbank:row.sbank||'',rname:row.rname||'',racc:row.racc||'',rbank:row.rbank||'',amt:row.amt||'',dt:row.dt||'',status:row.status||'Vi phạm'});
-    }
-    for(const [o,list] of Object.entries(by)){
-      localStorage.setItem('vlist-'+o,JSON.stringify(list));
-      localStorage.setItem('vlist-ts-'+o,String(Date.now()));
-    }
-    localStorage.setItem('sb-synced','1');
-  }
-  const chk=q('#chk');
-  if(chk&&!chk.hidden)renderV();
-}
+function openSync(){const m=q('#sync');if(m)m.hidden=false}
+window.openSync=openSync;
+function closeSync(){const m=q('#sync');if(m)m.hidden=true}
 
-async function doAuth(signup){
-  const email=(q('#authEmail').value||'').trim();
-  const pass=q('#authPass').value||'';
-  if(!email||!pass){authMsg('Nhập email và mật khẩu.',1);return}
-  authMsg('Đang xử lý...');
-  try{
-    const path=signup?'/auth/v1/signup':'/auth/v1/token?grant_type=password';
-    const r=await fetch(SB_URL+path,{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify({email,password:pass})});
-    const j=await r.json();
-    if(!r.ok){authMsg(j.msg||j.error_description||j.message||'Không đăng nhập được.',1);return}
-    if(signup&&!j.access_token){authMsg('Đã tạo tài khoản. Mở email bấm xác nhận, rồi quay lại đăng nhập.',0);return}
-    saveSession(j);
-    authMsg('Đang đồng bộ dữ liệu...');
-    await sbSyncOnLogin();
-    updateAuthUI();
-    authMsg('Đăng nhập thành công. Dữ liệu đã đồng bộ.',0);
-  }catch(e){authMsg('Lỗi kết nối: '+e.message,1)}
-}
-
-q('#authX').addEventListener('click',closeAuth);
-q('#auth').addEventListener('click',e=>{if(e.target===q('#auth'))closeAuth()});
-q('#authLogin').addEventListener('click',()=>doAuth(false));
-q('#authSignup').addEventListener('click',()=>doAuth(true));
-q('#authPass').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();doAuth(false)}});
-q('#authOut').addEventListener('click',()=>{
-  clearSession();updateAuthUI();authMsg('Đã đăng xuất. Dữ liệu vẫn còn trên máy này.',0);
-});
-q('#authSync').addEventListener('click',async()=>{
-  authMsg('Đang đồng bộ...');
-  try{await sbSyncOnLogin();authMsg('Đã đồng bộ.',0)}catch(e){authMsg('Lỗi đồng bộ: '+e.message,1)}
-});
+q('#syncX').addEventListener('click',closeSync);
+q('#syncClose').addEventListener('click',closeSync);
+q('#sync').addEventListener('click',e=>{if(e.target===q('#sync'))closeSync()});
+q('#syncPull').addEventListener('click',()=>pull());
 
 const ctl=document.querySelector('#home-h .ctl');
-if(ctl&&!document.querySelector('#authBtn')){
+if(ctl&&!document.querySelector('#syncBtn')){
   const b=document.createElement('button');
-  b.type='button';b.id='authBtn';b.className='chk';b.style.marginTop='0';b.textContent='Đăng nhập';
-  b.addEventListener('click',openAuth);
+  b.type='button';b.id='syncBtn';b.className='chk';b.style.marginTop='0';b.textContent='Đồng bộ';
+  b.addEventListener('click',openSync);
   ctl.appendChild(b);
 }
 
-sbSession=readSession();
-updateAuthUI();
-if(sbSession){
-  sbEnsure().then(s=>{if(s)return sbSyncOnLogin()}).catch(()=>{});
-}
+note('Đang kết nối...');
+setTimeout(()=>pull(),300);
 })();
 
 </script>
