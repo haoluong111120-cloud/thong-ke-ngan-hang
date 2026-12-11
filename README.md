@@ -13,15 +13,16 @@ Bảng điều khiển một trang (HTML/CSS/JavaScript thuần) mô phỏng s�
 
 ## Đồng bộ dữ liệu giữa các máy
 
-Trang dùng **Supabase** (Postgres + Auth) làm backend. Dữ liệu giao dịch lưu theo tài khoản đăng nhập và tự đồng bộ giữa các máy:
+Trang dùng **Supabase** (bảng `shared_violations`) làm kho dùng chung, **không cần đăng nhập**:
 
-1. Bấm **Đăng nhập** ở đầu trang (hoặc **Tài khoản** trong mục giao dịch).
-2. **Đăng ký** bằng email + mật khẩu, rồi **Đăng nhập**.
-3. Máy thứ hai mở cùng link, đăng nhập **cùng email/mật khẩu** là thấy dữ liệu.
+- Thêm/sửa/xóa giao dịch được ghi ngay lên Supabase.
+- Máy khác mở cùng link sẽ thấy dữ liệu mới.
+- Nút **Đồng bộ** hiển thị trạng thái và nút **Tải dữ liệu mới**.
+- Lần đầu mở, nếu database trống, dữ liệu đang có trên máy được đẩy lên.
 
-Dữ liệu cũ trong `localStorage` được đẩy lên tài khoản ở lần đăng nhập đầu tiên. Nếu đăng ký xong chưa đăng nhập được, kiểm tra email xác nhận (hoặc tắt **Confirm email** trong Supabase → Authentication → Providers → Email).
+Cần chạy file `supabase-shared-schema.sql` trong SQL Editor của Supabase một lần.
 
-Cạnh nút **Tài khoản** còn có **Xuất** / **Nhập** để chuyển dữ liệu thủ công (file JSON) khi cần.
+Lưu ý: bảng dùng chung nên **ai có link đều đọc/ghi được**; chỉ dùng cho dữ liệu không nhạy cảm.
 
 ## Đưa lên GitHub Pages (không cần cài Git)
 
