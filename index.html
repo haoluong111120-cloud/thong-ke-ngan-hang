@@ -813,7 +813,7 @@ function openCheck(k,bid){
   chkB.innerHTML=`<div class="row" style="gap:8px;align-items:center;margin-bottom:8px"><span class="sub" style="font-size:13px">${calc}</span><span class="tag" style="background:${ok?'#1d7a3e':'var(--acc)'}">${ok?'Khớp số liệu':'Lệch '+D.nf.format(Math.abs(shown-total))}</span></div>${html}<p class="sub" style="font-size:13px;margin:10px 0 0">${cmpTxt}</p>`;
   lastFocus=document.activeElement;chkEl.hidden=false;$('#chkX').focus();
 }
-window.openCheck=openCheck;
+window.loadV=loadV;window.vMem=vMem;window.renderV=renderV;window.openCheck=openCheck;
 $('#dK').addEventListener('click',e=>{const c=e.target.closest('.chk');if(c){e.preventDefault();openCheck(c.dataset.k,c.dataset.b||'')}});
 addEventListener('hashchange',show);show();
 }
@@ -870,14 +870,18 @@ function owners(){
 function clearLocal(){
   owners().forEach(o=>{
     try{localStorage.removeItem('vlist-'+o);localStorage.removeItem('vlist-ts-'+o)}catch(e){}
-    try{delete vMem[o]}catch(e){}
+    try{if(window.vMem)for(const k in window.vMem)delete window.vMem[k]}catch(e){}
   });
 }
 function setLocal(o,list){
   try{localStorage.setItem('vlist-'+o,JSON.stringify(list));localStorage.setItem('vlist-ts-'+o,String(Date.now()))}catch(e){}
 }
+function loadLocal(owner){
+  try{const s=localStorage.getItem('vlist-'+owner);if(s){const a=JSON.parse(s);if(Array.isArray(a))return a}}catch(e){}
+  return [];
+}
 async function pushOwner(owner){
-  const list=loadV(owner);
+  const list=loadLocal(owner);
   const del=await fetch(SB_URL+'/rest/v1/'+TABLE+'?owner=eq.'+encodeURIComponent(owner),{method:'DELETE',headers:hdr()});
   if(!del.ok){const t=await del.text();throw new Error(del.status===404?'Chưa có bảng shared_violations. Hãy chạy file supabase-shared-schema.sql trong SQL Editor.':'Xóa dữ liệu cũ: '+t.slice(0,140))}
   if(!list.length){note('Đã kết nối Supabase · cập nhật '+stamp());return}
@@ -912,7 +916,7 @@ async function pull(){
       for(const [o,list] of Object.entries(by))setLocal(o,list);
     }
     note('Đã kết nối Supabase · cập nhật '+stamp());
-    const chk=q('#chk');if(chk&&!chk.hidden)renderV();
+    const chk=q('#chk');if(chk&&!chk.hidden&&window.renderV)window.renderV();
   }catch(e){
     note('Lỗi kết nối: '+e.message,1);
   }finally{
