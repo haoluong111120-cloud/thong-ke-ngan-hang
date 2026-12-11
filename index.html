@@ -671,17 +671,24 @@ function renderVList(){
 }
 function renderVForm(){
   const list=loadV(vOwner),r=(vEdit!=null&&list[vEdit])?list[vEdit]:{dt:nowDT()};
+  const names=D.B.map(x=>x.name);
+  const sName=r.sbank||'Techcombank';
+  if(!names.includes(sName))names.unshift(sName);
+  const rName=r.rbank||'';
+  const rNames=names.slice();
+  if(rName&&!rNames.includes(rName))rNames.unshift(rName);
+  const sOpts=names.map(n=>`<option value="${D.esc(n)}"${n===sName?' selected':''}>${D.esc(n)}</option>`).join('');
+  const rOpts='<option value="">— Chọn ngân hàng —</option>'+rNames.map(n=>`<option value="${D.esc(n)}"${n===rName?' selected':''}>${D.esc(n)}</option>`).join('');
   chkB.innerHTML=`<div class="vform">
     <label>ID giao dịch<input id="vId" value="${D.esc(r.id||'')}" placeholder="VD: TXN1004 (để trống sẽ tự sinh)"></label>
     <label>Người gửi<input id="vName" value="${D.esc(r.name||'')}" placeholder="VD: Nguyễn Văn A"></label>
     <label>Số tài khoản người gửi<input id="vAcc" class="accin" value="${D.esc(r.acc||'')}" placeholder="VD: 0123456789"></label>
-    <label>Ngân hàng chuyển<input id="vSBank" list="bankList" value="${D.esc(r.sbank||'Techcombank')}" placeholder="VD: Techcombank"></label>
+    <label>Ngân hàng chuyển<select id="vSBank">${sOpts}</select></label>
     <label>Người nhận<input id="vRName" value="${D.esc(r.rname||'')}" placeholder="VD: Trần Thị B"></label>
     <label>Số tài khoản người nhận<input id="vRAcc" class="accin" value="${D.esc(r.racc||'')}" placeholder="VD: 9876543210"></label>
-    <label>Ngân hàng nhận<input id="vRBank" list="bankList" value="${D.esc(r.rbank||'')}" placeholder="VD: Vietcombank"></label>
+    <label>Ngân hàng nhận<select id="vRBank">${rOpts}</select></label>
     <label>Số tiền<input id="vAmt" inputmode="numeric" value="${D.esc(r.amt||'')}" placeholder="VD: 1000000"></label>
     <label>Ngày giờ<input id="vDt" type="datetime-local" value="${D.esc((r.dt||'').slice(0,16))}"></label>
-    <datalist id="bankList">${D.B.map(x=>`<option value="${D.esc(x.name)}"></option>`).join('')}</datalist>
   </div>
   <div class="row" style="justify-content:flex-start;margin-top:12px"><button class="btn" id="vSave">Lưu giao dịch</button><button class="btn" id="vCancel">Hủy</button></div>
   <p id="vErr" style="color:var(--acc);font-size:13px;margin:8px 0 0;display:none"></p>`;
