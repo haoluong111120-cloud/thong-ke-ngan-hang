@@ -945,8 +945,10 @@ async function sbSyncOnLogin(){
   const rows=await r.json();
   const owners=localOwners();
   if(rows.length===0&&owners.length){
-    for(const o of owners)await sbPushOwner(o);
-    localStorage.setItem('sb-synced','1');
+    if(confirm('Tài khoản chưa có dữ liệu. Đẩy dữ liệu giao dịch trên máy này lên tài khoản?')){
+      for(const o of owners)await sbPushOwner(o);
+      localStorage.setItem('sb-synced','1');
+    }
   }else{
     clearLocalLists();
     const by={};
