@@ -13,19 +13,15 @@ Bảng điều khiển một trang (HTML/CSS/JavaScript thuần) mô phỏng s�
 
 ## Đồng bộ dữ liệu giữa các máy
 
-Mặc định danh sách giao dịch lưu trong `localStorage` của **từng trình duyệt**, nên máy khác mở link sẽ không thấy. Trang có sẵn đồng bộ qua GitHub:
+Trang dùng **Supabase** (Postgres + Auth) làm backend. Dữ liệu giao dịch lưu theo tài khoản đăng nhập và tự đồng bộ giữa các máy:
 
-1. Tạo **fine-grained token**: GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token.
-   - Repository access: **Only select repositories** → chọn repo này.
-   - Permissions: **Contents: Read and write**; **Metadata: Read-only**.
-2. Mở mục **Giao dịch có dấu hiệu vi phạm** → bấm **Đồng bộ**.
-3. Nhập token, repo (`<tài-khoản>/<repo>`) và **mật khẩu đồng bộ**.
-4. Máy thứ hai mở cùng link, bấm **Đồng bộ**, nhập **cùng repo + cùng mật khẩu** (token có thể dùng lại).
+1. Bấm **Đăng nhập** ở đầu trang (hoặc **Tài khoản** trong mục giao dịch).
+2. **Đăng ký** bằng email + mật khẩu, rồi **Đăng nhập**.
+3. Máy thứ hai mở cùng link, đăng nhập **cùng email/mật khẩu** là thấy dữ liệu.
 
-Dữ liệu được mã hóa AES-GCM trước khi ghi vào nhánh `data` của repo (không ảnh hưởng GitHub Pages). Token và mật khẩu chỉ lưu trong trình duyệt của máy đó. Nên dùng token giới hạn đúng repo và thu hồi khi không dùng nữa.
+Dữ liệu cũ trong `localStorage` được đẩy lên tài khoản ở lần đăng nhập đầu tiên. Nếu đăng ký xong chưa đăng nhập được, kiểm tra email xác nhận (hoặc tắt **Confirm email** trong Supabase → Authentication → Providers → Email).
 
-Cạnh nút **Đồng bộ** còn có **Xuất** / **Nhập** để chuyển dữ liệu thủ công (file JSON) khi cần.
-
+Cạnh nút **Tài khoản** còn có **Xuất** / **Nhập** để chuyển dữ liệu thủ công (file JSON) khi cần.
 
 ## Đưa lên GitHub Pages (không cần cài Git)
 
