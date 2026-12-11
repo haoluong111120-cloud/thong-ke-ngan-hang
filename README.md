@@ -24,6 +24,8 @@ Mặc định danh sách giao dịch lưu trong `localStorage` của **từng tr
 
 Dữ liệu được mã hóa AES-GCM trước khi ghi vào nhánh `data` của repo (không ảnh hưởng GitHub Pages). Token và mật khẩu chỉ lưu trong trình duyệt của máy đó. Nên dùng token giới hạn đúng repo và thu hồi khi không dùng nữa.
 
+Cạnh nút **Đồng bộ** còn có **Xuất** / **Nhập** để chuyển dữ liệu thủ công (file JSON) khi cần.
+
 
 ## Đưa lên GitHub Pages (không cần cài Git)
 
