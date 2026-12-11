@@ -597,6 +597,35 @@ function syncOpen(){
   }
   syncNow(cfg);
 }
+function exportV(){
+  const keys={};
+  for(let i=0;i<localStorage.length;i++){
+    const k=localStorage.key(i);
+    if(!k||!k.startsWith('vlist-')||k.startsWith('vlist-ts-'))continue;
+    let list;try{list=JSON.parse(localStorage.getItem(k)||'[]')}catch(e){continue}
+    if(!Array.isArray(list))continue;
+    const owner=k.slice(6);
+    keys[k]={ts:+localStorage.getItem('vlist-ts-'+owner)||Date.now(),list};
+  }
+  const blob=new Blob([JSON.stringify({v:1,at:new Date().toISOString(),keys},null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='giao-dich-ngan-hang-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+}
+function importV(file){
+  const rd=new FileReader();
+  rd.onload=()=>{
+    try{
+      const obj=JSON.parse(String(rd.result||'{}'));let n=0;
+      for(const [k,v] of Object.entries(obj.keys||{})){
+        if(!k.startsWith('vlist-')||k.startsWith('vlist-ts-')||!Array.isArray(v.list))continue;
+        const owner=k.slice(6),lts=+localStorage.getItem('vlist-ts-'+owner)||0;
+        if((v.ts||0)>=lts){localStorage.setItem(k,JSON.stringify(v.list));localStorage.setItem('vlist-ts-'+owner,String(v.ts||Date.now()));n++}
+      }
+      if(!document.getElementById('chk').hidden)renderV();queueSync();
+      alert('Đã nhập '+n+' nhóm giao dịch.');
+    }catch(e){alert('File không hợp lệ.')}
+  };
+  rd.readAsText(file);
+}
 (async()=>{const cfg=syncCfg();if(!cfg||!crypto||!crypto.subtle)return;try{await syncPull(cfg)}catch(e){}})();
 const vTotal=l=>l.reduce((a,r)=>a+num(r.amt),0);
 const nextId=l=>{let m=1000;l.forEach(r=>{const n=parseInt(String(r.id||'').replace(/\D/g,''),10)||0;if(n>m)m=n});return 'TXN'+(m+1)};
@@ -633,7 +662,7 @@ function renderVList(){
   }).join('');
   const pagesAll=end>start&&Array.from({length:end-start},(_,k)=>start+k).every(k=>vSel.has(k));
   const empty='<tr><td colspan="7" class="sub" style="text-align:left">Chưa có giao dịch nào. Bấm “Thêm giao dịch” ở dưới để nhập.</td></tr>';
-  chkB.innerHTML=`<div class="row" style="align-items:center;margin-bottom:8px"><span class="sub" style="font-size:13px">Tổng <b>${list.length}</b> giao dịch · Tổng tiền <b>${D.nf.format(vTotal(list))}</b> VND</span><button class="chk" style="margin-top:0" id="vSync">Đồng bộ</button></div>
+  chkB.innerHTML=`<div class="row" style="align-items:center;margin-bottom:8px"><span class="sub" style="font-size:13px">Tổng <b>${list.length}</b> giao dịch · Tổng tiền <b>${D.nf.format(vTotal(list))}</b> VND</span><span class="row" style="gap:10px"><button class="chk" style="margin-top:0" id="vExport">Xuất</button><button class="chk" style="margin-top:0" id="vImport">Nhập</button><button class="chk" style="margin-top:0" id="vSync">Đồng bộ</button></span><input type="file" id="vFile" accept=".json,application/json" hidden></div>
     ${vDelMode?`<div class="row" style="justify-content:flex-start;gap:10px;align-items:center;margin-bottom:8px"><span class="sub" style="font-size:13px">Chọn giao dịch cần xóa · Đã chọn <b id="vSelCount">${vSel.size}</b></span><button class="btn" id="vDelSel"${vSel.size?'':' disabled'}>Xóa đã chọn</button><button class="btn" id="vDelCancel">Hủy</button></div>`:''}
     <div class="scroll"><table class="vt2"><thead><tr><th>ID giao dịch</th><th>Thời gian</th><th>Khách hàng gửi</th><th>Khách hàng nhận</th><th class="num">Số tiền</th><th>Trạng thái</th><th>${vDelMode?`<input type="checkbox" id="vSelAll" class="vcb"${pagesAll?' checked':''} aria-label="Chọn tất cả">`:'Chi tiết'}</th></tr></thead><tbody>${rows||empty}</tbody></table></div>
     <div class="row" style="margin-top:10px;align-items:center"><span class="sub" style="font-size:12px">${list.length?`Hiển thị ${start+1} đến ${end} của ${list.length} giao dịch`:'Chưa có giao dịch'}</span>${pagerHtml(pages)}</div>
@@ -694,6 +723,8 @@ chkB.addEventListener('click',e=>{
   const t=e.target;
   if(t.id==='vAdd'){vMode='form';vEdit=null;renderV();return}
   if(t.id==='vSync'){syncOpen();return}
+  if(t.id==='vExport'){exportV();return}
+  if(t.id==='vImport'){const f=document.getElementById('vFile');if(f)f.click();return}
   if(t.id==='vCancel'||t.id==='vBack'){vMode='list';vDetail=null;renderV();return}
   if(t.id==='vSave'){saveVForm();return}
   if(t.id==='vFreeze'){setStatus('Đã đóng băng');return}
@@ -709,6 +740,7 @@ chkB.addEventListener('click',e=>{
   if(pg){const p=+pg.dataset.p;if(!isNaN(p)){vPage=p;renderV()}return}
 });
 chkB.addEventListener('change',e=>{
+  if(e.target.id==='vFile'){const f=e.target.files&&e.target.files[0];if(f){importV(f);e.target.value=''}return}
   if(e.target.id==='vSelAll'){
     const list=loadV(vOwner),pages=Math.max(1,Math.ceil(list.length/VPER));
     if(vPage>pages-1)vPage=pages-1;
