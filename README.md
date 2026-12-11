@@ -11,6 +11,20 @@ Bảng điều khiển một trang (HTML/CSS/JavaScript thuần) mô phỏng s�
 - Danh sách **giao dịch có dấu hiệu vi phạm** nhập tay: thêm/sửa trạng thái, chọn và xóa nhiều giao dịch, phân trang 7 dòng/trang.
 - Logo 30 ngân hàng được nhúng sẵn trong `index.html` (không cần thư mục ảnh).
 
+## Đồng bộ dữ liệu giữa các máy
+
+Mặc định danh sách giao dịch lưu trong `localStorage` của **từng trình duyệt**, nên máy khác mở link sẽ không thấy. Trang có sẵn đồng bộ qua GitHub:
+
+1. Tạo **fine-grained token**: GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token.
+   - Repository access: **Only select repositories** → chọn repo này.
+   - Permissions: **Contents: Read and write**; **Metadata: Read-only**.
+2. Mở mục **Giao dịch có dấu hiệu vi phạm** → bấm **Đồng bộ**.
+3. Nhập token, repo (`<tài-khoản>/<repo>`) và **mật khẩu đồng bộ**.
+4. Máy thứ hai mở cùng link, bấm **Đồng bộ**, nhập **cùng repo + cùng mật khẩu** (token có thể dùng lại).
+
+Dữ liệu được mã hóa AES-GCM trước khi ghi vào nhánh `data` của repo (không ảnh hưởng GitHub Pages). Token và mật khẩu chỉ lưu trong trình duyệt của máy đó. Nên dùng token giới hạn đúng repo và thu hồi khi không dùng nữa.
+
+
 ## Đưa lên GitHub Pages (không cần cài Git)
 
 1. Vào <https://github.com/new>, đặt tên repo (ví dụ `thong-ke-ngan-hang`), chọn **Public**, bấm **Create repository**.
